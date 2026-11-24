@@ -427,7 +427,7 @@ col_text, col_mic, col_send = st.columns([7, 1, 1])
 with col_text:
     typed_message = st.text_input(
         "Message NOVA",
-        placeholder=f"Message NOVA, {user_name}...",
+        placeholder=f"Ask me anything , {user_name}...",
         label_visibility="collapsed",
         key=message_input_key,
     )
