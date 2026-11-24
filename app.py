@@ -417,7 +417,7 @@ for message_index, message in enumerate(st.session_state.messages):
 
 # ---------------- SINGLE CHAT COMPOSER ----------------
 
-st.markdown("### Ask me anything ")
+st.markdown("### Chat with me here  ")
 
 # A changing key gives each new message a fresh input field after submission.
 message_input_key = f"nova_message_input_{len(st.session_state.messages)}"
