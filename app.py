@@ -5,6 +5,10 @@ import json
 from pathlib import Path
 
 import streamlit as st
+import sqlite3
+import time
+from datetime import datetime, timedelta, timezone
+import razorpay
 import streamlit.components.v1 as components
 from groq import Groq
 from streamlit_mic_recorder import mic_recorder
@@ -26,11 +30,105 @@ DEFAULTS = {
     "user_name": "",
     "welcome_played": False,
     "last_audio_hash": "",
+    "free_questions_used": 0,
+    "payment_link_id": "",
+    "payment_link_url": "",
+    "customer_email": "",
 }
 
 for key, value in DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+
+# ---------------- RAZORPAY + PREMIUM ACCESS ----------------
+
+PREMIUM_PRICE_PAISE = 2900
+PREMIUM_DAYS = 30
+FREE_QUESTIONS = 2
+DB_PATH = Path(__file__).parent / "nova_users.db"
+
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            email TEXT PRIMARY KEY,
+            expires_at TEXT NOT NULL,
+            payment_link_id TEXT NOT NULL
+        )
+    """)
+    return conn
+
+
+def premium_expiry(email):
+    if not email:
+        return None
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT expires_at FROM subscriptions WHERE email = ?",
+            (email.strip().lower(),),
+        ).fetchone()
+    if not row:
+        return None
+    expiry = datetime.fromisoformat(row[0])
+    return expiry if expiry > datetime.now(timezone.utc) else None
+
+
+def save_premium(email, link_id):
+    expiry = datetime.now(timezone.utc) + timedelta(days=PREMIUM_DAYS)
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO subscriptions(email, expires_at, payment_link_id)
+               VALUES (?, ?, ?)
+               ON CONFLICT(email) DO UPDATE SET
+               expires_at=excluded.expires_at,
+               payment_link_id=excluded.payment_link_id""",
+            (email.strip().lower(), expiry.isoformat(), link_id),
+        )
+
+
+def razorpay_client():
+    key_id = st.secrets.get("RAZORPAY_KEY_ID", "")
+    key_secret = st.secrets.get("RAZORPAY_KEY_SECRET", "")
+    if not key_id or not key_secret:
+        return None
+    return razorpay.Client(auth=(key_id, key_secret))
+
+
+def create_premium_payment_link(email):
+    rp = razorpay_client()
+    if rp is None:
+        raise RuntimeError("Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Streamlit Secrets.")
+    link = rp.payment_link.create({
+        "amount": PREMIUM_PRICE_PAISE,
+        "currency": "INR",
+        "accept_partial": False,
+        "description": "NOVA AI Premium - 30 days",
+        "customer": {"email": email.strip().lower()},
+        "notify": {"email": True, "sms": False},
+        "reminder_enable": False,
+        "notes": {"product": "NOVA AI Premium", "duration_days": "30"},
+    })
+    return link
+
+
+def verify_payment_link(link_id, email):
+    rp = razorpay_client()
+    if rp is None:
+        raise RuntimeError("Razorpay keys are not configured.")
+    link = rp.payment_link.fetch(link_id)
+    if link.get("status") == "paid":
+        customer_email = (link.get("customer") or {}).get("email", "").strip().lower()
+        notes_email = (link.get("notes") or {}).get("email", "").strip().lower()
+        expected = email.strip().lower()
+        if customer_email and customer_email != expected:
+            raise RuntimeError("Payment email does not match the signed-in email.")
+        if notes_email and notes_email != expected:
+            raise RuntimeError("Payment email does not match the signed-in email.")
+        save_premium(expected, link_id)
+        return True
+    return False
 
 
 # ---------------- GROQ CONFIGURATION ----------------
@@ -346,6 +444,45 @@ with st.sidebar:
     st.caption("Built by Om Hela")
 
     st.divider()
+    st.markdown("### 💳 NOVA Premium")
+    customer_email = st.text_input(
+        "Email for your subscription",
+        value=st.session_state.customer_email,
+        placeholder="you@example.com",
+        key="nova_customer_email",
+    )
+    st.session_state.customer_email = customer_email.strip()
+    expiry = premium_expiry(st.session_state.customer_email)
+    is_premium = expiry is not None
+    if is_premium:
+        st.success(f"Premium active until {expiry.astimezone().strftime('%d %b %Y')}")
+    else:
+        st.caption("2 free questions, then ₹29 for 30 days.")
+        if st.button("Unlock Premium · ₹29", use_container_width=True):
+            if "@" not in st.session_state.customer_email:
+                st.warning("Enter a valid email address first.")
+            else:
+                try:
+                    payment_link = create_premium_payment_link(st.session_state.customer_email)
+                    st.session_state.payment_link_id = payment_link["id"]
+                    st.session_state.payment_link_url = payment_link["short_url"]
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Could not create payment link: {exc}")
+        if st.session_state.payment_link_url:
+            st.link_button("Pay ₹29 securely", st.session_state.payment_link_url, use_container_width=True)
+            if st.button("I've paid — verify payment", use_container_width=True):
+                try:
+                    if verify_payment_link(st.session_state.payment_link_id, st.session_state.customer_email):
+                        st.success("Payment verified. NOVA Premium is active for 30 days.")
+                        st.session_state.payment_link_url = ""
+                        st.rerun()
+                    else:
+                        st.info("Payment is not marked as paid yet. Please wait a moment and retry.")
+                except Exception as exc:
+                    st.error(f"Payment verification failed: {exc}")
+
+    st.divider()
 
     st.markdown("### 🧠 AI Models")
     st.success("GPT-OSS 120B · General AI")
@@ -479,6 +616,11 @@ elif send_clicked:
 # ---------------- SEND TO NOVA ----------------
 
 if prompt:
+    active_expiry = premium_expiry(st.session_state.customer_email)
+    if active_expiry is None and st.session_state.free_questions_used >= FREE_QUESTIONS:
+        st.warning("You've used your 2 free questions. Unlock NOVA Premium for ₹29 / 30 days from the sidebar to continue.")
+        st.stop()
+
     st.session_state.messages.append(
         {
             "role": "user",
@@ -494,6 +636,9 @@ if prompt:
                 st.session_state.messages,
                 selected_model,
             )
+
+        if active_expiry is None:
+            st.session_state.free_questions_used += 1
 
         st.session_state.messages.append(
             {
