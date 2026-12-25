@@ -89,6 +89,22 @@ def save_premium(email, link_id):
         )
 
 
+def cancel_premium(email):
+    """Immediately end Premium access for the supplied email. This does not issue a refund."""
+    if not email:
+        return False
+    with get_db() as conn:
+        cursor = conn.execute(
+            "UPDATE subscriptions SET expires_at = ? WHERE email = ? AND expires_at > ?",
+            (
+                datetime.now(timezone.utc).isoformat(),
+                email.strip().lower(),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+        return cursor.rowcount > 0
+
+
 def razorpay_client():
     key_id = st.secrets.get("RAZORPAY_KEY_ID", "")
     key_secret = st.secrets.get("RAZORPAY_KEY_SECRET", "")
@@ -481,6 +497,25 @@ with st.sidebar:
     is_premium = expiry is not None
     if is_premium:
         st.success(f"Premium active until {expiry.astimezone().strftime('%d %b %Y')}")
+        st.caption("Canceling ends Premium access immediately. It does not automatically refund your payment.")
+        if st.button("Cancel Premium", use_container_width=True):
+            st.session_state["confirm_cancel_premium"] = True
+        if st.session_state.get("confirm_cancel_premium", False):
+            st.warning("Are you sure? Your Premium access will end immediately.")
+            confirm_col, keep_col = st.columns(2)
+            with confirm_col:
+                if st.button("Yes, cancel", use_container_width=True):
+                    if cancel_premium(st.session_state.customer_email):
+                        st.session_state["confirm_cancel_premium"] = False
+                        st.success("Premium has been cancelled.")
+                        st.rerun()
+                    else:
+                        st.session_state["confirm_cancel_premium"] = False
+                        st.info("No active Premium subscription was found.")
+            with keep_col:
+                if st.button("Keep Premium", use_container_width=True):
+                    st.session_state["confirm_cancel_premium"] = False
+                    st.rerun()
     else:
         st.caption("2 free questions, then ₹29 for 30 days.")
         if st.button("Unlock Premium · ₹29", use_container_width=True):
