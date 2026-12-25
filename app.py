@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import hmac
 import html
 import json
 from pathlib import Path
@@ -35,6 +36,7 @@ DEFAULTS = {
     "payment_link_id": "",
     "payment_link_url": "",
     "customer_email": "",
+    "admin_authenticated_email": "",
 }
 
 for key, value in DEFAULTS.items():
@@ -74,6 +76,22 @@ def premium_expiry(email):
         return None
     expiry = datetime.fromisoformat(row[0])
     return expiry if expiry > datetime.now(timezone.utc) else None
+
+
+ADMIN_EMAIL = "yashhela25@gmail.com"
+
+
+def is_admin(email):
+    """Admin access is granted only after password verification in this session."""
+    return (
+        bool(email)
+        and email.strip().lower() == ADMIN_EMAIL
+        and st.session_state.get("admin_authenticated_email", "").lower() == ADMIN_EMAIL
+    )
+
+
+def has_premium_access(email):
+    return is_admin(email) or premium_expiry(email) is not None
 
 
 def save_premium(email, link_id):
@@ -515,9 +533,32 @@ with st.sidebar:
         key="nova_customer_email",
     )
     st.session_state.customer_email = customer_email.strip()
+    # Admin sign-in is protected by a password stored only in Streamlit Secrets.
+    if st.session_state.customer_email.strip().lower() == ADMIN_EMAIL:
+        if is_admin(st.session_state.customer_email):
+            st.success("Admin access active")
+            if st.button("Admin logout", use_container_width=True):
+                st.session_state.admin_authenticated_email = ""
+                st.rerun()
+        else:
+            with st.form("nova_admin_login_form"):
+                admin_password = st.text_input("Admin password", type="password")
+                admin_login = st.form_submit_button("Admin login", use_container_width=True)
+            if admin_login:
+                configured_password = st.secrets.get("NOVA_ADMIN_PASSWORD", "")
+                if configured_password and hmac.compare_digest(admin_password, configured_password):
+                    st.session_state.admin_authenticated_email = ADMIN_EMAIL
+                    st.success("Admin access granted.")
+                    st.rerun()
+                else:
+                    st.error("Invalid admin password or missing NOVA_ADMIN_PASSWORD secret.")
+
     expiry = premium_expiry(st.session_state.customer_email)
-    is_premium = expiry is not None
-    if is_premium:
+    is_admin_user = is_admin(st.session_state.customer_email)
+    is_premium = is_admin_user or expiry is not None
+    if is_admin_user:
+        st.success("NOVA Premium · Admin access (no payment required)")
+    elif is_premium:
         st.success(f"Premium active until {expiry.astimezone().strftime('%d %b %Y')}")
         st.caption("Canceling ends Premium access immediately. It does not automatically refund your payment.")
         if st.button("Cancel Premium", use_container_width=True):
@@ -699,7 +740,7 @@ elif send_clicked:
 
 if prompt:
     active_expiry = premium_expiry(st.session_state.customer_email)
-    if active_expiry is None and st.session_state.free_questions_used >= FREE_QUESTIONS:
+    if not has_premium_access(st.session_state.customer_email) and st.session_state.free_questions_used >= FREE_QUESTIONS:
         st.warning("You've used your 2 free questions. Unlock NOVA Premium for ₹29 / 30 days from the sidebar to continue.")
         st.stop()
 
@@ -719,7 +760,7 @@ if prompt:
                 selected_model,
             )
 
-        if active_expiry is None:
+        if not has_premium_access(st.session_state.customer_email):
             st.session_state.free_questions_used += 1
 
         st.session_state.messages.append(
