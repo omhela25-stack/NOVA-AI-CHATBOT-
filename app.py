@@ -311,6 +311,16 @@ st.markdown(
     /* Keep Streamlit's header available so the sidebar can be reopened.
        Hide the toolbar itself, not the entire header. */
     /* Preserve Streamlit's native sidebar controls and header layout. */
+    /* Make Streamlit's top header blend into the app background. */
+    [data-testid="stHeader"],
+    header[data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"] {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+    }
+
     [data-testid="stHeader"] {
         display: flex !important;
         visibility: visible !important;
@@ -345,13 +355,33 @@ st.markdown(
         pointer-events: none !important;
     }
 
+    /* Bright orange sidebar so it is easy to distinguish from the page. */
     [data-testid="stSidebar"] {
-        background: rgba(13, 21, 39, 0.96);
-        border-right: 1px solid #26344d;
+        background: #f28c28 !important;
+        background-color: #f28c28 !important;
+        border-right: 2px solid #ffb15c !important;
     }
 
-    [data-testid="stSidebar"] * {
-        color: #e2e8f0;
+    [data-testid="stSidebar"] [data-testid="stMarkdown"],
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: #241306 !important;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stTextInput"] input {
+        background: #fff7ed !important;
+        color: #241306 !important;
+        border: 1px solid #9a4d0b !important;
+    }
+
+    [data-testid="stSidebar"] div[data-testid="stButton"] button {
+        background: #5b2c06 !important;
+        color: #ffffff !important;
+        border: 1px solid #7c3d08 !important;
     }
 
     .block-container {
