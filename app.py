@@ -289,6 +289,32 @@ st.markdown(
         color: #f1f5f9;
     }
 
+    /* Hide Streamlit's built-in sharing, GitHub, and app toolbar controls.
+       The app's own chat, microphone, and Razorpay checkout controls remain. */
+    header[data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    [data-testid="stStatusWidget"],
+    [data-testid="stViewerBadge"],
+    [data-testid="stAppDeployButton"],
+    [data-testid="stToolbarActions"],
+    button[aria-label*="share" i],
+    a[aria-label*="share" i],
+    button[title*="share" i],
+    a[title*="share" i],
+    button[aria-label*="github" i],
+    a[aria-label*="github" i],
+    button[title*="github" i],
+    a[title*="github" i],
+    button[aria-label*="screen reader" i],
+    a[aria-label*="screen reader" i],
+    button[title*="screen reader" i],
+    a[title*="screen reader" i] {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
+
     [data-testid="stSidebar"] {
         background: rgba(13, 21, 39, 0.96);
         border-right: 1px solid #26344d;
@@ -368,9 +394,6 @@ st.markdown(
         visibility: hidden;
     }
 
-    header[data-testid="stHeader"] {
-        background: transparent;
-    }
     </style>
     """.replace("{background_image_css}", background_image_css),
     unsafe_allow_html=True,
