@@ -355,33 +355,13 @@ st.markdown(
         pointer-events: none !important;
     }
 
-    /* Bright orange sidebar so it is easy to distinguish from the page. */
     [data-testid="stSidebar"] {
-        background: #f28c28 !important;
-        background-color: #f28c28 !important;
-        border-right: 2px solid #ffb15c !important;
+        background: rgba(13, 21, 39, 0.96);
+        border-right: 1px solid #26344d;
     }
 
-    [data-testid="stSidebar"] [data-testid="stMarkdown"],
-    [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] h1,
-    [data-testid="stSidebar"] h2,
-    [data-testid="stSidebar"] h3 {
-        color: #241306 !important;
-    }
-
-    [data-testid="stSidebar"] [data-testid="stTextInput"] input {
-        background: #fff7ed !important;
-        color: #241306 !important;
-        border: 1px solid #9a4d0b !important;
-    }
-
-    [data-testid="stSidebar"] div[data-testid="stButton"] button {
-        background: #5b2c06 !important;
-        color: #ffffff !important;
-        border: 1px solid #7c3d08 !important;
+    [data-testid="stSidebar"] * {
+        color: #e2e8f0;
     }
 
     .block-container {
