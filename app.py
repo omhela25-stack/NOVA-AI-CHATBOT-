@@ -310,7 +310,19 @@ st.markdown(
        The app's own chat, microphone, and Razorpay checkout controls remain. */
     /* Keep Streamlit's header available so the sidebar can be reopened.
        Hide the toolbar itself, not the entire header. */
-    [data-testid="stToolbar"],
+    /* Preserve Streamlit's native sidebar controls and header layout. */
+    [data-testid="stHeader"] {
+        display: flex !important;
+        visibility: visible !important;
+    }
+
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stSidebarExpandButton"] {
+        display: flex !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+    }
+
     [data-testid="stDecoration"],
     [data-testid="stStatusWidget"],
     [data-testid="stViewerBadge"],
