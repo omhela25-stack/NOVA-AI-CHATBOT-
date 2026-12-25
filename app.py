@@ -20,6 +20,7 @@ st.set_page_config(
     page_title="NOVA AI",
     page_icon="✦",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 
@@ -291,7 +292,8 @@ st.markdown(
 
     /* Hide Streamlit's built-in sharing, GitHub, and app toolbar controls.
        The app's own chat, microphone, and Razorpay checkout controls remain. */
-    header[data-testid="stHeader"],
+    /* Keep Streamlit's header available so the sidebar can be reopened.
+       Hide the toolbar itself, not the entire header. */
     [data-testid="stToolbar"],
     [data-testid="stDecoration"],
     [data-testid="stStatusWidget"],
